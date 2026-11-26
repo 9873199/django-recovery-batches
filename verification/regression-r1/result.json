@@ -1,0 +1,27 @@
+{
+  "time": "2026-11-27T06:27:30+08:00",
+  "argv": [
+    "D:\\hc\\userFeedback\\cache\\execution-security30-20261125-r1\\runtime-tasks\\backup-code\\env\\Scripts\\python.exe",
+    "-B",
+    "-m",
+    "pytest",
+    "-q",
+    "tests/test_recovery_codes.py",
+    "tests/test_recovery_concurrency.py",
+    "tests/test_views_backuptokens.py",
+    "-o",
+    "addopts=",
+    "--ds=tests.settings_concurrency",
+    "-o",
+    "cache_dir=D:\\hc\\userFeedback\\cache\\execution-security30-20261125-r1\\evaluation\\uid12436-today-r1\\regression-r1\\tmp\\cache",
+    "--basetemp",
+    "D:\\hc\\userFeedback\\cache\\execution-security30-20261125-r1\\evaluation\\uid12436-today-r1\\regression-r1\\tmp\\pytest",
+    "--disable-socket",
+    "--allow-hosts=127.0.0.1,::1"
+  ],
+  "cwd": "D:\\hc\\userFeedback\\cache\\execution-security30-20261125-r1\\evaluation\\uid12436-today-r1\\replay-source",
+  "exit_code": 0,
+  "seconds": 10.47060751914978,
+  "source_manifest_sha256": "3631add1cbcb962a692c2ebb2237cc0fbc278b49e3fee6e0faaea151910aad7a",
+  "no_production_database": true
+}

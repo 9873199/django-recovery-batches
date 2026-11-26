@@ -1,0 +1,75 @@
+....direct backup POST after failure: unused codes= 0 authenticated session= False
+F
+================================== FAILURES ===================================
+___________ Contract.test_stale_step_failure_rolls_back_consumption ___________
+
+self = <test_contract_independent.Contract testMethod=test_stale_step_failure_rolls_back_consumption>
+
+    def test_stale_step_failure_rolls_back_consumption(self):
+     batch=self.generate(count=1);client=self.new_client();self.prime_auth(client)
+     with mock.patch('two_factor.views.core.signals.user_verified.send',side_effect=RuntimeError('independent post-login failure')):
+      with self.assertRaises(RuntimeError):self.submit_backup_direct(client,batch.codes[0])
+     remaining=batch.batch.codes.filter(consumed_at__isnull=True).count()
+     print('direct backup POST after failure: unused codes=',remaining,'authenticated session=',('_auth_user_id' in client.session),flush=True)
+>    self.assertEqual(remaining,1);self.assertNotIn('_auth_user_id',client.session)
+     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E    AssertionError: 0 != 1
+
+..\test_contract_independent.py:25: AssertionError
+------------------------------ Captured log call ------------------------------
+ERROR    django.request:log.py:293 Internal Server Error: /account/login/
+Traceback (most recent call last):
+  File "D:\hc\userFeedback\cache\execution-security30-20261125-r1\runtime-tasks\backup-code\env\Lib\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+  File "D:\hc\userFeedback\cache\execution-security30-20261125-r1\runtime-tasks\backup-code\env\Lib\site-packages\django\core\handlers\base.py", line 197, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+  File "D:\hc\userFeedback\cache\execution-security30-20261125-r1\runtime-tasks\backup-code\env\Lib\site-packages\django\views\generic\base.py", line 105, in view
+    return self.dispatch(request, *args, **kwargs)
+           ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\hc\userFeedback\cache\execution-security30-20261125-r1\runtime-tasks\backup-code\env\Lib\site-packages\django\utils\decorators.py", line 48, in _wrapper
+    return bound_method(*args, **kwargs)
+  File "D:\hc\userFeedback\cache\execution-security30-20261125-r1\runtime-tasks\backup-code\env\Lib\site-packages\django\views\decorators\debug.py", line 143, in sensitive_post_parameters_wrapper
+    return view(request, *args, **kwargs)
+  File "D:\hc\userFeedback\cache\execution-security30-20261125-r1\runtime-tasks\backup-code\env\Lib\site-packages\django\utils\decorators.py", line 192, in _view_wrapper
+    result = _process_exception(request, e)
+  File "D:\hc\userFeedback\cache\execution-security30-20261125-r1\runtime-tasks\backup-code\env\Lib\site-packages\django\utils\decorators.py", line 190, in _view_wrapper
+    response = view_func(request, *args, **kwargs)
+  File "D:\hc\userFeedback\cache\execution-security30-20261125-r1\runtime-tasks\backup-code\env\Lib\site-packages\django\views\decorators\cache.py", line 80, in _view_wrapper
+    response = view_func(request, *args, **kwargs)
+  File "D:\hc\userFeedback\cache\execution-security30-20261125-r1\evaluation\uid12436-today-r1\replay-source\two_factor\views\core.py", line 495, in dispatch
+    return super().dispatch(request, *args, **kwargs)
+           ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\hc\userFeedback\cache\execution-security30-20261125-r1\runtime-tasks\backup-code\env\Lib\site-packages\formtools\wizard\views.py", line 262, in dispatch
+    response = super().dispatch(request, *args, **kwargs)
+  File "D:\hc\userFeedback\cache\execution-security30-20261125-r1\runtime-tasks\backup-code\env\Lib\site-packages\django\views\generic\base.py", line 144, in dispatch
+    return handler(request, *args, **kwargs)
+  File "D:\hc\userFeedback\cache\execution-security30-20261125-r1\evaluation\uid12436-today-r1\replay-source\two_factor\views\core.py", line 148, in post
+    return self._post(*args, **kwargs)
+           ~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "D:\hc\userFeedback\cache\execution-security30-20261125-r1\evaluation\uid12436-today-r1\replay-source\two_factor\views\core.py", line 198, in _post
+    response = super().post(*args, **kwargs)
+  File "D:\hc\userFeedback\cache\execution-security30-20261125-r1\evaluation\uid12436-today-r1\replay-source\two_factor\views\utils.py", line 162, in post
+    return super().post(*args, **kwargs)
+           ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "D:\hc\userFeedback\cache\execution-security30-20261125-r1\runtime-tasks\backup-code\env\Lib\site-packages\formtools\wizard\views.py", line 326, in post
+    return self.render_done(form, **kwargs)
+           ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^
+  File "D:\hc\userFeedback\cache\execution-security30-20261125-r1\evaluation\uid12436-today-r1\replay-source\two_factor\views\utils.py", line 215, in render_done
+    done_response = self.done(final_form_list, **kwargs)
+  File "D:\hc\userFeedback\cache\execution-security30-20261125-r1\evaluation\uid12436-today-r1\replay-source\two_factor\views\core.py", line 219, in done
+    signals.user_verified.send(sender=__name__, request=self.request,
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                               user=self.get_user(), device=device)
+                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Administrator\AppData\Local\Programs\Python\Python314\Lib\unittest\mock.py", line 1175, in __call__
+    return self._mock_call(*args, **kwargs)
+           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "C:\Users\Administrator\AppData\Local\Programs\Python\Python314\Lib\unittest\mock.py", line 1179, in _mock_call
+    return self._execute_mock_call(*args, **kwargs)
+           ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "C:\Users\Administrator\AppData\Local\Programs\Python\Python314\Lib\unittest\mock.py", line 1234, in _execute_mock_call
+    raise effect
+RuntimeError: independent post-login failure
+=========================== short test summary info ===========================
+FAILED ..\test_contract_independent.py::Contract::test_stale_step_failure_rolls_back_consumption
+1 failed, 4 passed in 3.53s

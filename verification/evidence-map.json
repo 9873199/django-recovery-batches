@@ -1,0 +1,324 @@
+{
+  "uid": 12436,
+  "score": 3,
+  "feedback": "登录页还停在普通验证码步骤时，直接提交backup步骤的备用码，登录收尾一旦报错，码就已经被消费，下次不能再用。LoginView.post在向导处理POST里的步骤切换之前决定是否开启事务，这条路径因此绕过了_post_backup。新增test_recovery_codes.py的回滚用例都会先跳到backup页，漏了旧页面直接提交的情况。批次生成和正常兑换能用，但消费与登录完成在这条路径上还没有绑成同一个事务。",
+  "native_sha256": "1f9fc887f556e063715fdeaa430f95b1acfa6f15faa46bb404928920c4f2b501",
+  "regression": {
+    "time": "2026-11-27T06:27:30+08:00",
+    "argv": [
+      "D:\\hc\\userFeedback\\cache\\execution-security30-20261125-r1\\runtime-tasks\\backup-code\\env\\Scripts\\python.exe",
+      "-B",
+      "-m",
+      "pytest",
+      "-q",
+      "tests/test_recovery_codes.py",
+      "tests/test_recovery_concurrency.py",
+      "tests/test_views_backuptokens.py",
+      "-o",
+      "addopts=",
+      "--ds=tests.settings_concurrency",
+      "-o",
+      "cache_dir=D:\\hc\\userFeedback\\cache\\execution-security30-20261125-r1\\evaluation\\uid12436-today-r1\\regression-r1\\tmp\\cache",
+      "--basetemp",
+      "D:\\hc\\userFeedback\\cache\\execution-security30-20261125-r1\\evaluation\\uid12436-today-r1\\regression-r1\\tmp\\pytest",
+      "--disable-socket",
+      "--allow-hosts=127.0.0.1,::1"
+    ],
+    "cwd": "D:\\hc\\userFeedback\\cache\\execution-security30-20261125-r1\\evaluation\\uid12436-today-r1\\replay-source",
+    "exit_code": 0,
+    "seconds": 10.47060751914978,
+    "source_manifest_sha256": "3631add1cbcb962a692c2ebb2237cc0fbc278b49e3fee6e0faaea151910aad7a",
+    "no_production_database": true
+  },
+  "independent": {
+    "time": "2026-11-27T06:28:26+08:00",
+    "argv": [
+      "D:\\hc\\userFeedback\\cache\\execution-security30-20261125-r1\\runtime-tasks\\backup-code\\env\\Scripts\\python.exe",
+      "-B",
+      "-m",
+      "pytest",
+      "-q",
+      "-s",
+      "D:\\hc\\userFeedback\\cache\\execution-security30-20261125-r1\\evaluation\\uid12436-today-r1\\test_contract_independent.py",
+      "-o",
+      "addopts=",
+      "--ds=tests.settings_concurrency",
+      "-o",
+      "cache_dir=D:\\hc\\userFeedback\\cache\\execution-security30-20261125-r1\\evaluation\\uid12436-today-r1\\contract-r1\\tmp\\cache",
+      "--basetemp",
+      "D:\\hc\\userFeedback\\cache\\execution-security30-20261125-r1\\evaluation\\uid12436-today-r1\\contract-r1\\tmp\\pytest",
+      "--disable-socket",
+      "--allow-hosts=127.0.0.1,::1"
+    ],
+    "cwd": "D:\\hc\\userFeedback\\cache\\execution-security30-20261125-r1\\evaluation\\uid12436-today-r1\\replay-source",
+    "exit_code": 1,
+    "seconds": 9.864938497543335,
+    "source_manifest_sha256": "3631add1cbcb962a692c2ebb2237cc0fbc278b49e3fee6e0faaea151910aad7a",
+    "uses_real_views_and_temp_database": true
+  },
+  "facts": [
+    {
+      "file": "two_factor/views/core.py",
+      "line": 145,
+      "function": "LoginView.post",
+      "observation": "Chooses transactional _post_backup using stored current step before superclass reads the posted management form."
+    },
+    {
+      "file": "two_factor/views/utils.py",
+      "line": 150,
+      "function": "IdempotentSessionWizardView.post",
+      "observation": "Accepts posted current_step and updates stored step after the outer branch decision."
+    },
+    {
+      "file": "tests/test_recovery_codes.py",
+      "line": 489,
+      "function": "test_failure_after_consumption_rolls_back_code_and_session",
+      "observation": "Shared helper first sends wizard_goto_step=backup; no stale token-step direct backup POST."
+    }
+  ],
+  "observable_actions": [
+    {
+      "native_line": 311,
+      "command": "python -m django test tests.test_views_backuptokens tests.test_views_login --settings=tests.settings --verbosity 1 2>&1"
+    },
+    {
+      "native_line": 364,
+      "command": "python -m django test tests.test_views_backuptokens tests.test_views_login --settings=tests.settings --verbosity 1 2>&1"
+    },
+    {
+      "native_line": 371,
+      "command": "python -m django test tests --settings=tests.settings --verbosity 1 2>&1"
+    },
+    {
+      "native_line": 410,
+      "command": "python -m django test tests.test_recovery_codes --settings=tests.settings --verbosity 1 2>&1"
+    },
+    {
+      "native_line": 438,
+      "command": "python -m django test tests.test_recovery_codes --settings=tests.settings --verbosity 1 2>&1"
+    },
+    {
+      "native_line": 449,
+      "command": "python -m django test tests.test_recovery_codes --settings=tests.settings --verbosity 1 2>&1"
+    },
+    {
+      "native_line": 460,
+      "command": "python -m django test tests.test_recovery_codes --settings=tests.settings --verbosity 1 2>&1"
+    },
+    {
+      "native_line": 465,
+      "command": "python -m django test tests --settings=tests.settings --verbosity 1 2>&1"
+    },
+    {
+      "native_line": 484,
+      "command": "python -m django test tests.test_recovery_concurrency --settings=tests.settings_concurrency --verbosity 2 2>&1"
+    },
+    {
+      "native_line": 501,
+      "command": "python -m django test tests.test_recovery_concurrency.ConcurrentRecoveryCodeTests.test_concurrent_generation_distinct_operations --settings=tests.settings_concurrency --verbosity 2 2>&1"
+    },
+    {
+      "native_line": 515,
+      "command": "python -m django test tests.test_recovery_concurrency.ConcurrentRecoveryCodeTests.test_concurrent_generation_distinct_operations --settings=tests.settings_concurrency --verbosity 1 2>&1 | Select-Object -Last 30"
+    },
+    {
+      "native_line": 524,
+      "command": "python -m django test tests.test_recovery_concurrency.ConcurrentRecoveryCodeTests.test_concurrent_generation_distinct_operations --settings=tests.settings_concurrency --verbosity 1 2>&1 | Select-Object -Last 40"
+    },
+    {
+      "native_line": 535,
+      "command": "python -m django test tests.test_recovery_concurrency.ConcurrentRecoveryCodeTests.test_concurrent_generation_distinct_operations --settings=tests.settings_concurrency --verbosity 1 2>&1 | Select-Object -Last 45"
+    },
+    {
+      "native_line": 553,
+      "command": "python -m django test tests.test_recovery_concurrency.ConcurrentRecoveryCodeTests.test_concurrent_generation_distinct_operations --settings=tests.settings_concurrency --verbosity 1 2>&1 | Select-Object -Last 20"
+    },
+    {
+      "native_line": 564,
+      "command": "python -m django test tests.test_recovery_concurrency.ConcurrentRecoveryCodeTests.test_concurrent_generation_distinct_operations --settings=tests.settings_concurrency --verbosity 1 2>&1 | Select-Object -Last 20"
+    },
+    {
+      "native_line": 575,
+      "command": "python -m django test tests.test_recovery_concurrency.ConcurrentRecoveryCodeTests.test_concurrent_generation_distinct_operations --settings=tests.settings_concurrency --verbosity 1 2>&1 | Select-Object -Last 15"
+    },
+    {
+      "native_line": 592,
+      "command": "python -m django test tests.test_recovery_concurrency.ConcurrentRecoveryCodeTests.test_concurrent_generation_distinct_operations --settings=tests.settings_concurrency --verbosity 1 2>&1 | Select-Object -Last 25"
+    },
+    {
+      "native_line": 609,
+      "command": "python -m django test tests.test_recovery_concurrency.ConcurrentRecoveryCodeTests.test_concurrent_generation_distinct_operations --settings=tests.settings_concurrency --verbosity 1 2>&1 | Select-Object -Last 30"
+    },
+    {
+      "native_line": 620,
+      "command": "python -m django test tests.test_recovery_concurrency.ConcurrentRecoveryCodeTests.test_concurrent_generation_distinct_operations --settings=tests.settings_concurrency --verbosity 1 2>&1 | Select-Object -Last 35"
+    },
+    {
+      "native_line": 644,
+      "command": "python -m django test tests.test_recovery_concurrency --settings=tests.settings_concurrency --verbosity 1 2>&1"
+    },
+    {
+      "native_line": 655,
+      "command": "python -m django test tests.test_recovery_concurrency --settings=tests.settings_concurrency --verbosity 1 2>&1"
+    },
+    {
+      "native_line": 662,
+      "command": "1..5 | ForEach-Object { Write-Output \"--- RUN $_ ---\"; python -m django test tests.test_recovery_concurrency --settings=tests.settings_concurrency --verbosity 0 2>&1 | Select-Object -Last 4; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE } }"
+    },
+    {
+      "native_line": 667,
+      "command": "python -m django test tests --settings=tests.settings --verbosity 1 2>&1"
+    },
+    {
+      "native_line": 672,
+      "command": "python -m django test tests --settings=tests.settings_concurrency --verbosity 1 2>&1"
+    },
+    {
+      "native_line": 729,
+      "command": "python -m django test tests --settings=tests.settings --verbosity 1 2>&1"
+    },
+    {
+      "native_line": 730,
+      "command": "python -m django test tests --settings=tests.settings_concurrency --verbosity 1 2>&1"
+    },
+    {
+      "native_line": 742,
+      "command": "python -m django test tests.test_recovery_codes.LegacyMigrationTests.test_active_batch_supersedes_and_removes_legacy_tokens --settings=tests.settings --verbosity 1 2>&1"
+    },
+    {
+      "native_line": 747,
+      "command": "python -m django test tests --settings=tests.settings --verbosity 1 2>&1"
+    },
+    {
+      "native_line": 748,
+      "command": "python -m django test tests --settings=tests.settings_concurrency --verbosity 1 2>&1"
+    },
+    {
+      "native_line": 804,
+      "command": "python -m django test tests.test_recovery_codes tests.test_views_disable --settings=tests.settings --verbosity 1 2>&1"
+    },
+    {
+      "native_line": 805,
+      "command": "python -m django test tests.test_recovery_concurrency --settings=tests.settings_concurrency --verbosity 1 2>&1"
+    },
+    {
+      "native_line": 811,
+      "command": "python -m django test tests --settings=tests.settings --verbosity 1 2>&1"
+    },
+    {
+      "native_line": 812,
+      "command": "python -m django test tests --settings=tests.settings_concurrency --verbosity 1 2>&1"
+    },
+    {
+      "native_line": 824,
+      "command": "python -m django test tests.test_recovery_concurrency --settings=tests.settings_concurrency --verbosity 1 2>&1"
+    },
+    {
+      "native_line": 859,
+      "command": "python -m django test tests --settings=tests.settings --verbosity 1 2>&1"
+    },
+    {
+      "native_line": 860,
+      "command": "python -m django test tests --settings=tests.settings_concurrency --verbosity 1 2>&1"
+    },
+    {
+      "native_line": 910,
+      "command": "python -m django test tests --settings=tests.settings --verbosity 1 2>&1"
+    },
+    {
+      "native_line": 911,
+      "command": "python -m django test tests.test_recovery_concurrency --settings=tests.settings_concurrency --verbosity 1 2>&1"
+    },
+    {
+      "native_line": 942,
+      "command": "python -m django test tests.test_recovery_codes --settings=tests.settings --verbosity 1 2>&1"
+    },
+    {
+      "native_line": 943,
+      "command": "python -m django test tests.test_views_disable tests.test_views_login tests.test_views_backuptokens --settings=tests.settings --verbosity 1 2>&1"
+    },
+    {
+      "native_line": 949,
+      "command": "python -m django test tests --settings=tests.settings --verbosity 1 2>&1"
+    },
+    {
+      "native_line": 950,
+      "command": "python -m django test tests --settings=tests.settings_concurrency --verbosity 1 2>&1"
+    },
+    {
+      "native_line": 968,
+      "command": "python -m django test tests.test_recovery_codes --settings=tests.settings --verbosity 1 2>&1"
+    },
+    {
+      "native_line": 979,
+      "command": "python -m django test tests.test_recovery_codes.GenerationViewTests.test_codes_not_in_session_or_logs --settings=tests.settings --verbosity 1 2>&1"
+    },
+    {
+      "native_line": 990,
+      "command": "python -m django test tests --settings=tests.settings --verbosity 1 2>&1"
+    },
+    {
+      "native_line": 991,
+      "command": "python -m django test tests --settings=tests.settings_concurrency --verbosity 1 2>&1"
+    },
+    {
+      "native_line": 1010,
+      "command": "python -m django test tests.test_recovery_codes.GenerationViewTests.test_codes_not_in_session_or_logs --settings=tests.settings --verbosity 1 2>&1"
+    },
+    {
+      "native_line": 1032,
+      "command": "python -m django test tests.test_recovery_codes.GenerationViewTests tests.test_views_backuptokens --settings=tests.settings --verbosity 1 2>&1"
+    },
+    {
+      "native_line": 1045,
+      "command": "$env:AUTH_USER_MODEL='tests.User'; python -m django test tests.test_recovery_codes tests.test_views_backuptokens tests.test_views_login tests.test_views_disable --settings=tests.settings --verbosity 1 2>&1"
+    },
+    {
+      "native_line": 1050,
+      "command": "$env:AUTH_USER_MODEL='tests.User'; python -m django test tests.test_recovery_concurrency --settings=tests.settings_concurrency --verbosity 1 2>&1"
+    },
+    {
+      "native_line": 1066,
+      "command": "python -m django test tests.test_recovery_codes tests.test_views_backuptokens --settings=tests.settings --verbosity 1 2>&1"
+    },
+    {
+      "native_line": 1078,
+      "command": "python -m django test tests.test_recovery_codes --settings=tests.settings --verbosity 1 2>&1"
+    },
+    {
+      "native_line": 1120,
+      "command": "python -m django test tests.test_recovery_codes --settings=tests.settings --verbosity 1 2>&1"
+    },
+    {
+      "native_line": 1127,
+      "command": "python -m django test tests --settings=tests.settings --verbosity 1 2>&1"
+    },
+    {
+      "native_line": 1128,
+      "command": "python -m django test tests --settings=tests.settings_concurrency --verbosity 1 2>&1"
+    },
+    {
+      "native_line": 1134,
+      "command": "1..3 | ForEach-Object { Write-Output \"--- RUN $_ ---\"; python -m django test tests.test_recovery_concurrency --settings=tests.settings_concurrency --verbosity 0 2>&1 | Select-Object -Last 4; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE } }"
+    },
+    {
+      "native_line": 1174,
+      "command": "python -m django test tests.test_recovery_codes tests.test_views_login tests.test_views_backuptokens --settings=tests.settings --verbosity 1 2>&1"
+    },
+    {
+      "native_line": 1179,
+      "command": "python -m django test tests --settings=tests.settings --verbosity 1 2>&1"
+    },
+    {
+      "native_line": 1180,
+      "command": "python -m django test tests --settings=tests.settings_concurrency --verbosity 1 2>&1"
+    },
+    {
+      "native_line": 1197,
+      "command": "python -m django test tests.test_recovery_concurrency --settings=tests.settings_concurrency --verbosity 1 2>&1"
+    }
+  ],
+  "scope": "42 focused model-added and original backup view regression tests passed with temporary SQLite concurrency settings. Independent real-view checks: 4 passed, 1 failed. Full 202-test model claims were not independently rerun. Failure injected only at login completion; frozen implementation unchanged.",
+  "reviewer": "Codex AI-assisted",
+  "frozen_commit": "18fad89f1686973a83ef372f9a609c0f25f07195"
+}

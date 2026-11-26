@@ -1,0 +1,10 @@
+{
+  "time": "2026-11-27T06:28:58+08:00",
+  "uid": 12436,
+  "score": 3,
+  "language": "Python / Django two-factor-auth",
+  "reviewer": "Codex AI-assisted",
+  "reason": "Direct backup-step POST from token-step session bypasses transactional wrapper; post-login signal failure consumes the code without authentication.",
+  "scope": "42 focused model-added and original backup view regression tests passed with temporary SQLite concurrency settings. Independent real-view checks: 4 passed, 1 failed. Full 202-test model claims were not independently rerun. Failure injected only at login completion; frozen implementation unchanged.",
+  "no_product_edits": true
+}
