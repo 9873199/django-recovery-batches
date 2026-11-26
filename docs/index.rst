@@ -16,6 +16,7 @@ Contents:
    requirements
    installation
    configuration
+   recovery-codes
    implementing
    management-commands
    class-reference

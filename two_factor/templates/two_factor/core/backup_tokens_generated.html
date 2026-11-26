@@ -1,0 +1,25 @@
+{% extends "two_factor/_base_focus.html" %}
+{% load i18n %}
+
+{% block content %}
+  <h1>{% block title %}{% trans "New Backup Codes" %}{% endblock %}</h1>
+  <p>
+    <strong>{% trans "These codes are shown only once." %}</strong>
+    {% blocktrans trimmed %}Save them somewhere safe now. Each code can be
+      used once.{% endblocktrans %}
+  </p>
+
+  <ul class="list-unstyled">
+    {% for code in codes %}
+      <li><code>{{ code }}</code></li>
+    {% endfor %}
+  </ul>
+
+  <p>{% blocktrans trimmed %}Generating a new set immediately invalidates
+    every code shown above. This page cannot be reloaded to show the codes
+    again.{% endblocktrans %}</p>
+
+  <a href="{% url 'two_factor:backup_tokens' %}" class="btn btn-primary">
+    {% trans "Back to Backup Codes" %}
+  </a>
+{% endblock %}

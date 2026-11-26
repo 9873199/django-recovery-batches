@@ -8,3 +8,7 @@ Status
 Disable
 -------
 .. autoclass:: two_factor.management.commands.two_factor_disable.Command
+
+Migrate Backup Codes
+--------------------
+.. autoclass:: two_factor.management.commands.migrate_backup_codes.Command

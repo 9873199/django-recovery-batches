@@ -392,8 +392,8 @@ class LoginTest(UserMixin, TestCase):
     def test_with_backup_token(self, mock_signal):
         user = self.create_user()
         user.totpdevice_set.create(name='default', key=random_hex())
-        device = user.staticdevice_set.create(name='backup')
-        device.token_set.create(token='abcdef123')
+        _legacy_device = user.staticdevice_set.create(name='backup')
+        _legacy_device.token_set.create(token='abcdef123')
 
         # Backup phones should be listed on the login form
         response = self._post({'auth-username': 'bouke@example.com',
@@ -411,8 +411,10 @@ class LoginTest(UserMixin, TestCase):
         self.assertEqual(response.context_data['wizard']['form'].errors,
                          {'__all__': ['Invalid token. Please make sure you '
                                       'have entered it correctly.']})
-        # static devices are throttled
-        device.throttle_reset()
+        # The legacy codes have been migrated to the batch device.
+        from two_factor.models import RecoveryCodeDevice
+        recovery_device = RecoveryCodeDevice.objects.get(user=user)
+        recovery_device.throttle_reset()
 
         # Valid token should be accepted.
         response = self._post({'backup-otp_token': 'abcdef123',
@@ -420,14 +422,19 @@ class LoginTest(UserMixin, TestCase):
         self.assertRedirects(response, resolve_url(settings.LOGIN_REDIRECT_URL))
 
         # Check that the signal was fired.
-        mock_signal.assert_called_with(sender=mock.ANY, request=mock.ANY, user=user, device=device)
+        mock_signal.assert_called_with(
+            sender=mock.ANY,
+            request=mock.ANY,
+            user=user,
+            device=recovery_device,
+        )
 
     @mock.patch('two_factor.views.core.signals.user_verified.send')
     def test_with_alter_backup_token(self, mock_signal):
         user = self.create_user()
         user.totpdevice_set.create(name='default', key=random_hex())
-        device = user.staticdevice_set.create(name='alter')
-        device.token_set.create(token='abcdef123')
+        _legacy_device = user.staticdevice_set.create(name='alter')
+        _legacy_device.token_set.create(token='abcdef123')
 
         # Backup phones should be listed on the login form
         response = self._post({'auth-username': 'bouke@example.com',
@@ -445,8 +452,10 @@ class LoginTest(UserMixin, TestCase):
         self.assertEqual(response.context_data['wizard']['form'].errors,
                          {'__all__': ['Invalid token. Please make sure you '
                                       'have entered it correctly.']})
-        # static devices are throttled
-        device.throttle_reset()
+        # The legacy codes have been migrated to the batch device.
+        from two_factor.models import RecoveryCodeDevice
+        recovery_device = RecoveryCodeDevice.objects.get(user=user)
+        recovery_device.throttle_reset()
 
         # Valid token should be accepted.
         response = self._post({'backup-otp_token': 'abcdef123',
@@ -454,7 +463,12 @@ class LoginTest(UserMixin, TestCase):
         self.assertRedirects(response, resolve_url(settings.LOGIN_REDIRECT_URL))
 
         # Check that the signal was fired.
-        mock_signal.assert_called_with(sender=mock.ANY, request=mock.ANY, user=user, device=device)
+        mock_signal.assert_called_with(
+            sender=mock.ANY,
+            request=mock.ANY,
+            user=user,
+            device=recovery_device,
+        )
 
     def test_totp_token_does_not_impact_backup_token(self):
         """
@@ -520,9 +534,15 @@ class LoginTest(UserMixin, TestCase):
         self.assertEqual(response.context_data['wizard']['form'].errors,
                          {'__all__': [expected_error]})
 
-        # Verify that incorrect backup token submission throttles backup device.
+        # Verify that incorrect backup token submission throttles the migrated
+        # batch device (not the legacy StaticDevice).
+        from two_factor.models import RecoveryCodeDevice
+        recovery_device = RecoveryCodeDevice.objects.get(user=user)
+        recovery_device.refresh_from_db()
+        self.assertEqual(recovery_device.throttling_failure_count, 1)
+
         backup_device.refresh_from_db()
-        self.assertEqual(backup_device.throttling_failure_count, 1)
+        self.assertEqual(backup_device.throttling_failure_count, 0)
 
         # Ensure TOTP device is not affected by the incorrect backup token submission.
         totp_device.refresh_from_db()
@@ -536,9 +556,10 @@ class LoginTest(UserMixin, TestCase):
         self.assertEqual(response.context_data['wizard']['form'].errors,
                          {'__all__': [expected_error]})
 
-        # Backup device's throttling count should remain unchanged after TOTP token submission.
-        backup_device.refresh_from_db()
-        self.assertEqual(backup_device.throttling_failure_count, 1)
+        # Batch device's throttling count should remain unchanged after TOTP
+        # token submission.
+        recovery_device.refresh_from_db()
+        self.assertEqual(recovery_device.throttling_failure_count, 1)
 
         # Incorrect TOTP token submission should throttle TOTP device.
         totp_device.refresh_from_db()
@@ -653,7 +674,7 @@ class LoginTest(UserMixin, TestCase):
 class BackupTokensTest(UserMixin, TestCase):
     def setUp(self):
         super().setUp()
-        self.create_user()
+        self.user = self.create_user()
         self.enable_otp()
         self.login_user()
 
@@ -664,22 +685,19 @@ class BackupTokensTest(UserMixin, TestCase):
     def test_generate(self):
         url = reverse('two_factor:backup_tokens')
 
-        response = self.client.post(url)
-        self.assertRedirects(response, url)
+        response = self.client.get(url)
+        operation_id = response.context['operation_id']
+
+        response = self.client.post(url, {'operation_id': operation_id})
+        self.assertEqual(response.status_code, 200)
+        first_codes = response.context['codes']
+        self.assertEqual(10, len(first_codes))
 
         response = self.client.get(url)
-        first_set = set([token.token for token in
-                        response.context_data['device'].token_set.all()])
         self.assertNotContains(response, 'You don\'t have any backup codes '
                                          'yet.')
-        self.assertEqual(10, len(first_set))
-
-        # Generating the tokens should give a fresh set
-        self.client.post(url)
-        response = self.client.get(url)
-        second_set = set([token.token for token in
-                         response.context_data['device'].token_set.all()])
-        self.assertNotEqual(first_set, second_set)
+        for code in first_codes:
+            self.assertNotContains(response, code)
 
     def test_no_cancel_url(self):
         response = self.client.get(reverse('two_factor:login'))

@@ -4,6 +4,7 @@ from time import time
 from django import forms
 from django.conf import settings
 from django.utils.translation import gettext_lazy as _
+from django.views.decorators.debug import sensitive_variables
 from django_otp.forms import OTPAuthenticationFormMixin
 from django_otp.oath import totp
 from django_otp.plugins.otp_totp.models import TOTPDevice
@@ -167,3 +168,13 @@ class AuthenticationTokenForm(OTPAuthenticationFormMixin, forms.Form):
 
 class BackupTokenForm(AuthenticationTokenForm):
     otp_token = forms.CharField(label=_("Token"))
+    otp_error_messages = dict(
+        AuthenticationTokenForm.otp_error_messages,
+        # Do not distinguish "no backup device", "wrong user", "revoked
+        # batch" or "unknown code" in the backup-code flow.
+        device_required=AuthenticationTokenForm.otp_error_messages['invalid_token'],
+    )
+
+    @sensitive_variables('token', 'self')
+    def clean_otp(self, user):
+        return super().clean_otp(user)

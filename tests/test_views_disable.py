@@ -4,6 +4,10 @@ from django.test import TestCase
 from django.urls import reverse
 from django_otp import DEVICE_ID_SESSION_KEY, devices_for_user
 
+from two_factor.backup_codes import (
+    consume_recovery_code, generate_backup_code_batch,
+)
+
 from .utils import UserMixin
 
 
@@ -28,6 +32,20 @@ class DisableTest(UserMixin, TestCase):
                                     {'understand': '1'})
         self.assertRedirects(response, resolve_url(settings.LOGIN_REDIRECT_URL))
         self.assertEqual(list(devices_for_user(self.user)), [])
+
+    def test_post_success_revokes_recovery_codes(self):
+        result = generate_backup_code_batch(self.user, 'disable-op', 2)
+
+        response = self.client.post(reverse('two_factor:disable'),
+                                    {'understand': '1'})
+
+        self.assertRedirects(response, resolve_url(settings.LOGIN_REDIRECT_URL))
+        result.batch.refresh_from_db()
+        self.assertFalse(result.batch.is_active)
+        self.assertIsNotNone(result.batch.revoked_at)
+        self.assertFalse(
+            consume_recovery_code(self.user, result.batch, result.codes[0])
+        )
 
     def test_cannot_disable_twice(self):
         [i.delete() for i in devices_for_user(self.user)]

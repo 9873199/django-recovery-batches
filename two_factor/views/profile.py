@@ -9,6 +9,7 @@ from django.views.generic import FormView, TemplateView
 from django_otp import devices_for_user
 from django_otp.decorators import otp_required
 
+from ..backup_codes import remaining_recovery_codes, revoke_all_recovery_codes
 from ..forms import DisableForm
 from ..utils import default_device
 
@@ -26,12 +27,7 @@ class ProfileView(TemplateView):
 
     def get_context_data(self, **kwargs):
         user = self.request.user
-
-        try:
-            backup_tokens = user.staticdevice_set.all()[0].token_set.count()
-
-        except Exception:
-            backup_tokens = 0
+        backup_tokens = remaining_recovery_codes(user)
 
         context = super().get_context_data(**kwargs)
         context.update({
@@ -70,6 +66,7 @@ class DisableView(FormView):
         return fn(*args, **kwargs)
 
     def form_valid(self, form):
-        for device in devices_for_user(self.request.user):
+        revoke_all_recovery_codes(self.request.user)
+        for device in devices_for_user(self.request.user, confirmed=None):
             device.delete()
         return redirect(self.success_url)

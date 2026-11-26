@@ -1,6 +1,18 @@
 # Changelog
 
 ## Unreleased
+### Added
+- Recovery codes are now stored as batch-scoped, irreversible HMAC digests.
+  Generation is idempotent per form submission, batches are rotated
+  atomically, and concurrent redemption of one code has exactly one winner.
+- Legacy `StaticDevice`/`StaticToken` backup codes are migrated to hashed
+  batches without deleting the device. Failed migrations keep the legacy
+  fallback until they can be retried with `migrate_backup_codes`.
+
+### Changed
+- The backup-code management page no longer displays existing codes. Raw
+  codes appear only once, in the response that generates them.
+
 ### Fixed
 - Compile translation files for Azerbaijani and Serbian, forgotten in 1.18.1.
 

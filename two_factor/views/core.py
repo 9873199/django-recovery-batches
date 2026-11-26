@@ -17,9 +17,11 @@ from django.contrib.auth.forms import AuthenticationForm
 from django.contrib.auth.views import RedirectURLMixin
 from django.contrib.sites.shortcuts import get_current_site
 from django.core.signing import BadSignature
+from django.db import transaction
 from django.forms import Form, ValidationError
 from django.http import Http404, HttpResponse, HttpResponseRedirect
 from django.shortcuts import redirect, resolve_url
+from django.template.response import TemplateResponse
 from django.urls import reverse
 from django.utils.decorators import method_decorator
 from django.utils.functional import cached_property
@@ -28,16 +30,24 @@ from django.utils.module_loading import import_string
 from django.utils.translation import gettext as _
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_protect
-from django.views.decorators.debug import sensitive_post_parameters
+from django.views.decorators.debug import (
+    sensitive_post_parameters, sensitive_variables,
+)
 from django.views.generic import FormView, TemplateView
 from django.views.generic.base import View
 from django_otp import devices_for_user
 from django_otp.decorators import otp_required
-from django_otp.plugins.otp_static.models import StaticToken
 from django_otp.util import random_hex
 
 from two_factor import signals
+from two_factor.backup_codes import (
+    RecoveryCodeGenerationError, create_generation_operation_id,
+    ensure_backup_device, generate_backup_code_batch, get_active_batch,
+    recovery_code_count, remaining_recovery_codes,
+    validate_generation_operation_id,
+)
 from two_factor.plugins.registry import MethodNotFoundError, registry
+from two_factor.models import RECOVERY_CODE_PURPOSE
 from two_factor.utils import totp_digits
 from two_factor.views.mixins import DeviceContextDataMixin, OTPRequiredMixin
 
@@ -130,8 +140,40 @@ class LoginView(DeviceContextDataMixin, RedirectURLMixin, IdempotentSessionWizar
         self.device_cache = None
         self.cookies_to_delete = []
         self.show_timeout_error = False
+        self._login_completed = False
 
     def post(self, *args, **kwargs):
+        if self.steps.current == self.BACKUP_STEP:
+            return self._post_backup(*args, **kwargs)
+        return self._post(*args, **kwargs)
+
+    def _post_backup(self, *args, **kwargs):
+        """
+        Run the backup-code step in a single transaction.
+
+        Code consumption happens while validating the form and the login is
+        completed in :meth:`done`. Keeping both inside one transaction means a
+        failure after consumption rolls the code back too. The session is saved
+        inside the same transaction for database-backed session stores.
+        """
+        session_snapshot = dict(self.request.session.items())
+        self._login_completed = False
+        try:
+            with transaction.atomic():
+                response = self._post(*args, **kwargs)
+                if self._login_completed:
+                    self.request.session.save()
+            return response
+        except Exception:
+            # The database transaction rolled back. Restore the in-memory
+            # session as well so a later save cannot authenticate the user
+            # without a consumed recovery code.
+            self.request.session.clear()
+            self.request.session.update(session_snapshot)
+            self.request.session.modified = True
+            raise
+
+    def _post(self, *args, **kwargs):
         """
         The user can select a particular device to challenge, being the backup
         devices added to the account.
@@ -166,6 +208,7 @@ class LoginView(DeviceContextDataMixin, RedirectURLMixin, IdempotentSessionWizar
         remember = bool(current_step_data and current_step_data.get('token-remember') == 'on')
 
         login(self.request, self.get_user())
+        self._login_completed = True
 
         redirect_to = self.get_success_url()
 
@@ -266,7 +309,28 @@ class LoginView(DeviceContextDataMixin, RedirectURLMixin, IdempotentSessionWizar
             # auth step the form will be blank with validation warnings
             return None
 
+        if self.steps.current == self.BACKUP_STEP:
+            # Never persist a raw recovery code in the wizard session. The
+            # code has already been consumed by form validation at this point.
+            form.cleaned_data = {
+                key: value
+                for key, value in form.cleaned_data.items()
+                if key != 'otp_token'
+            }
+
         return super().process_step(form)
+
+    def get_form_step_data(self, form):
+        data = super().get_form_step_data(form)
+        if self.steps.current == self.BACKUP_STEP:
+            # ``WizardView`` stores raw POST data in the session by default.
+            # Strip the recovery code before it gets there.
+            data = data.copy()
+            token_field = form.add_prefix('otp_token')
+            for key in list(data.keys()):
+                if key == token_field or key.endswith('-otp_token'):
+                    del data[key]
+        return data
 
     def process_step_files(self, form):
         """
@@ -294,6 +358,7 @@ class LoginView(DeviceContextDataMixin, RedirectURLMixin, IdempotentSessionWizar
         """
         Returns the OTP device selected by the user, or his default device.
         """
+        step = step or self.steps.current
         if not self.device_cache:
             challenge_device_id = (
                 self.request.POST.get('challenge_device')
@@ -306,9 +371,14 @@ class LoginView(DeviceContextDataMixin, RedirectURLMixin, IdempotentSessionWizar
                         break
 
             if step == self.BACKUP_STEP:
-                self.device_cache = self.get_user().staticdevice_set.all().first()
+                # The backup step is bound to the user's current recovery-code
+                # batch (or the legacy StaticDevice while migrating). It must
+                # never fall through to the default primary device.
+                self.device_cache = ensure_backup_device(
+                    self.get_user(), purpose=RECOVERY_CODE_PURPOSE
+                )
 
-            if not self.device_cache:
+            if not self.device_cache and step != self.BACKUP_STEP:
                 self.device_cache = default_device(self.get_user())
 
         return self.device_cache
@@ -362,8 +432,7 @@ class LoginView(DeviceContextDataMixin, RedirectURLMixin, IdempotentSessionWizar
             device = self.get_device()
             context['device'] = device
             context['other_devices'] = self.get_other_devices(device)
-            context['backup_tokens'] = self.get_user().staticdevice_set\
-                .all().values('token_set__token').count()
+            context['backup_tokens'] = remaining_recovery_codes(self.get_user())
 
         if getattr(settings, 'LOGOUT_REDIRECT_URL', None):
             context['cancel_url'] = resolve_url(settings.LOGOUT_REDIRECT_URL)
@@ -637,37 +706,92 @@ class SetupView(DeviceContextDataMixin, RedirectURLMixin, IdempotentSessionWizar
 @method_decorator([never_cache, otp_required], name='dispatch')
 class BackupTokensView(FormView):
     """
-    View for listing and generating backup tokens.
+    View for managing and generating recovery-code batches.
 
-    A user can generate a number of static backup tokens. When the user loses
-    its phone, these backup tokens can be used for verification. These backup
-    tokens should be stored in a safe location; either in a safe or underneath
-    a pillow ;-).
+    Raw codes are rendered directly in the successful generation response and
+    are never stored in the database, session, logs, or a later page.
     """
     form_class = Form
+    # Retained for backwards compatibility with subclasses that reference it;
+    # successful generation renders codes directly instead of redirecting.
     success_url = 'two_factor:backup_tokens'
     template_name = 'two_factor/core/backup_tokens.html'
+    generated_template_name = 'two_factor/core/backup_tokens_generated.html'
+    replayed_template_name = 'two_factor/core/backup_tokens_replayed.html'
     number_of_tokens = 10
 
-    def get_device(self):
-        device, _ = self.request.user.staticdevice_set.get_or_create(defaults={'name':'backup'})
-        return device
+    def get_number_of_tokens(self):
+        if hasattr(settings, 'TWO_FACTOR_RECOVERY_CODE_COUNT'):
+            return recovery_code_count()
+        # Preserve subclasses that override the historical attribute.
+        return self.number_of_tokens
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        context['device'] = self.get_device()
+        operation_id = create_generation_operation_id(self.request.user)
+        context.update({
+            'operation_id': operation_id,
+            'batch': get_active_batch(self.request.user),
+            'remaining_codes': remaining_recovery_codes(self.request.user),
+            'number_of_tokens': self.get_number_of_tokens(),
+        })
         return context
 
     def form_valid(self, form):
         """
-        Delete existing backup codes and generate new ones.
-        """
-        device = self.get_device()
-        device.token_set.all().delete()
-        for n in range(self.number_of_tokens):
-            device.token_set.create(token=StaticToken.random_token())
+        Generate a new batch, revoking all older batches atomically.
 
-        return redirect(self.success_url)
+        A repeated submission with the same operation id is an idempotent
+        replay: it neither rotates the batch nor displays codes again.
+        """
+        return self._form_valid(form)
+
+    @sensitive_variables('result', 'context', 'codes')
+    def _form_valid(self, form):
+        operation_id = self.request.POST.get('operation_id', '')
+        if not validate_generation_operation_id(operation_id, self.request.user):
+            form.add_error(
+                None,
+                _('This request could not be processed. Please reload the page '
+                  'and try again.'),
+            )
+            return self.form_invalid(form)
+
+        try:
+            result = generate_backup_code_batch(
+                self.request.user,
+                operation_id,
+                number_of_codes=self.get_number_of_tokens(),
+            )
+        except RecoveryCodeGenerationError:
+            form.add_error(
+                None,
+                _('The backup codes could not be generated. Please try again.'),
+            )
+            return self.form_invalid(form)
+
+        context = self.get_context_data(form=form)
+        if not result.created:
+            context.update({
+                'batch': result.batch,
+                'already_generated': True,
+            })
+            return TemplateResponse(
+                self.request,
+                self.replayed_template_name,
+                context,
+            )
+
+        context.update({
+            'batch': result.batch,
+            'codes': result.codes,
+            'generated': True,
+        })
+        return TemplateResponse(
+            self.request,
+            self.generated_template_name,
+            context,
+        )
 
 
 @method_decorator([never_cache, otp_required], name='dispatch')

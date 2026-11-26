@@ -62,6 +62,24 @@ General Settings
   indefinitely in a state of having entered their password successfully but not
   having passed two factor authentication. Set to ``0`` to disable.
 
+Recovery code settings
+----------------------
+
+See :doc:`recovery-codes` for the batch-generation, idempotency, and legacy
+migration model.
+
+``TWO_FACTOR_RECOVERY_CODE_COUNT`` (default: ``10``)
+  Number of codes in a newly generated batch.
+
+``TWO_FACTOR_RECOVERY_CODE_PEPPER`` (default: ``SECRET_KEY``)
+  Secret used to key the stored HMAC digests. Keep it stable and secret.
+  Changing it invalidates every existing recovery code.
+
+``TWO_FACTOR_RECOVERY_CODE_LEGACY_FALLBACK`` (default: ``True``)
+  Allow legacy plaintext ``StaticToken`` verification while a user has not
+  been migrated and no hashed batch is active. Set to ``False`` after
+  migration to require the hashed path.
+
 Phone-related settings
 ----------------------
 

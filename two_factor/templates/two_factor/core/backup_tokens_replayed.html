@@ -1,0 +1,15 @@
+{% extends "two_factor/_base_focus.html" %}
+{% load i18n %}
+
+{% block content %}
+  <h1>{% block title %}{% trans "Backup Codes Already Generated" %}{% endblock %}</h1>
+  <p>{% blocktrans trimmed %}This generation request was already completed.
+    For security, the codes are not shown again.{% endblocktrans %}</p>
+  <p>{% blocktrans trimmed %}If you did not save the codes, you can generate a
+    new set. Generating a new set immediately invalidates the previous
+    codes.{% endblocktrans %}</p>
+
+  <a href="{% url 'two_factor:backup_tokens' %}" class="btn btn-primary">
+    {% trans "Back to Backup Codes" %}
+  </a>
+{% endblock %}

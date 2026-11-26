@@ -13,6 +13,9 @@ Decorators
 
 Models
 ------
+.. autoclass:: two_factor.models.BackupCodeBatch
+.. autoclass:: two_factor.models.BackupCode
+.. autoclass:: two_factor.models.RecoveryCodeDevice
 .. autoclass:: two_factor.plugins.phonenumber.models.PhoneDevice
 .. autoclass:: django_otp.plugins.otp_static.models.StaticDevice
 .. autoclass:: django_otp.plugins.otp_static.models.StaticToken
